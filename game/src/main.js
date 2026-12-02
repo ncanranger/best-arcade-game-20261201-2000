@@ -13,6 +13,7 @@ import { Input } from './input.js';
 import { World } from './world.js';
 import { render } from './render.js';
 import { stageShot } from './shots.js';
+import { createFx } from './fx.js';
 
 const SHOT_NAMES = new Set(['cover', 'shop', 'boss', 'end']);
 
@@ -119,6 +120,7 @@ window.__shotError = null;
 const audio = new AudioBus();
 const input = new Input(canvas);
 let world = new World(seed, { persist: !shot });
+const reefFx = createFx();
 
 function resizeCanvas() {
   const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -134,6 +136,7 @@ function resizeCanvas() {
 function paint(pointer = input.pointer) {
   resizeCanvas();
   render(ctx, world, pointer);
+  reefFx.draw(ctx);
 }
 
 // The one-line spoken summary of the run, for the screen-reader status line.
@@ -191,7 +194,11 @@ async function runShot() {
 function advance(state, controls) {
   const events = world.step(controls, STEP);
   state.lastPhase = world.phase;
-  for (const event of events) audio.play(event.type);
+  for (const event of events) {
+    audio.play(event.type);
+    reefFx.react(event, world);
+  }
+  reefFx.update(STEP, world);
   state.announcementElapsed += STEP;
   const key = `${world.phase}:${world.wave}:${world.paused}:${world.player.lives}`;
   if (key !== state.lastAnnouncement || state.announcementElapsed >= 2) {
@@ -220,6 +227,7 @@ function runLoop() {
       const controls = input.read();
       if (controls.restart && world.phase === 'over') {
         world = new World(seed);
+        reefFx.reset();
         input.clear();
         state.lastAnnouncement = '';
         state.lastPhase = world.phase;
